@@ -77,7 +77,9 @@ public class NotesListWidget extends ContainerObjectSelectionList<NotesListWidge
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float delta) {
+        public void extractContent(GuiGraphicsExtractor context, boolean hovered) {
+            int mouseX = context.mouseX();
+            int mouseY = context.mouseY();
             int index = NotesListWidget.this.children().indexOf(this);
             if (index >= notes.size()) return;
             Note note = notes.get(index);
@@ -98,10 +100,10 @@ public class NotesListWidget extends ContainerObjectSelectionList<NotesListWidge
             );
             editButton.setX(x + entryWidth - 2 - deleteButton.getWidth() - 2 - editButton.getWidth());
             editButton.setY(y + ((entryHeight - editButton.getHeight()) >> 1));
-            editButton.extractRenderState(context, mouseX, mouseY, delta);
+            editButton.extractRenderState(context);
             deleteButton.setX(x + entryWidth - 2 - deleteButton.getWidth());
             deleteButton.setY(y + ((entryHeight - deleteButton.getHeight()) >> 1));
-            deleteButton.extractRenderState(context, mouseX, mouseY, delta);
+            deleteButton.extractRenderState(context);
             if (
                     hovered
                     && !editButton.isMouseOver(mouseX, mouseY)

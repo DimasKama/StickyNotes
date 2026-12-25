@@ -1,23 +1,26 @@
 package io.github.dimaskama.stickynotes.client;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import io.github.dimaskama.stickynotes.client.screen.NotesListScreen;
 import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
-import net.minecraft.client.DeltaTracker;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.feature.FeatureFrameContext;
 import net.minecraft.client.renderer.feature.FeatureRendererType;
 import net.minecraft.client.renderer.feature.RenderTypeFeatureRenderer;
 import net.minecraft.client.renderer.feature.submit.TranslucentSubmit;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -41,27 +44,37 @@ public class NotesManager {
     public static final double CLAMP_SQUARED_DIST = CLAMP_DIST * CLAMP_DIST;
     private static final float SIZE_IN_WORLD = 0.5F;
     private static final float HALF_SIZE_IN_WORLD = SIZE_IN_WORLD * 0.5F;
+    private static final RenderPipeline.Snippet PIPELINE_SNIPPET = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+            .withVertexShader("core/position_tex_color")
+            .withFragmentShader("core/position_tex_color")
+            .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .buildSnippet();
     // Rendered in the solid phase (no blending), because position_tex_color shader doesn't support
     // Improved Transparency (OIT). Map decoration sprites have binary alpha, and fully transparent pixels are discarded.
-    public static final RenderPipeline RENDER_PIPELINE = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
+    public static final RenderPipeline RENDER_PIPELINE = RenderPipeline.builder(PIPELINE_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath(StickyNotes.MOD_ID, "stickynotes"))
             .withColorTargetState(ColorTargetState.DEFAULT)
             .withDepthStencilState(DepthStencilState.DEFAULT)
             .build();
     private static final RenderType RENDER_LAYER = RenderType.create(
             "stickynotes",
-            RenderSetup.builder(RENDER_PIPELINE)
+            RenderSetup.nonOitBuilder(RENDER_PIPELINE)
                     .withTexture("Sampler0", Sheets.MAP_DECORATIONS_SHEET)
                     .createRenderSetup()
     );
     // Rendered in the see-through phase (after all terrain and translucent geometry, without depth attachment)
-    public static final RenderPipeline RENDER_PIPELINE_SEE_THROUGH = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
+    public static final RenderPipeline RENDER_PIPELINE_SEE_THROUGH = RenderPipeline.builder(PIPELINE_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath(StickyNotes.MOD_ID, "stickynotes_see_through"))
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
             .withDepthStencilState(Optional.empty())
             .build();
     private static final RenderType RENDER_LAYER_SEE_THROUGH = RenderType.create(
             "stickynotes_see_through",
-            RenderSetup.builder(RENDER_PIPELINE_SEE_THROUGH)
+            RenderSetup.nonOitBuilder(RENDER_PIPELINE_SEE_THROUGH)
                     .withTexture("Sampler0", Sheets.MAP_DECORATIONS_SHEET)
                     .createRenderSetup()
     );
@@ -106,7 +119,7 @@ public class NotesManager {
         }
     }
 
-    public void collectSubmits(LevelRenderContext context) {
+    public void collectSubmits(LevelSubmitContext context) {
         List<Note> notes = StickyNotes.getCurrentWorldNotes();
         if (notes == null || notes.isEmpty()) return;
 
@@ -157,13 +170,13 @@ public class NotesManager {
         }
     }
 
-    public void renderHud(GuiGraphicsExtractor context, DeltaTracker tickCounter) {
+    public void renderHud(GuiGraphicsExtractor context) {
         Note note = targetedNote;
         if (note == null || Minecraft.getInstance().hasShiftDown()) return;
         int time = noteTargetTime;
-        float delta = tickCounter.getGameTimeDeltaPartialTick(false);
+        float delta = context.deltaTracker().getGameTimeDeltaPartialTick(false);
         int nameAlphaMask = time < 10
-                ? (int) (Mth.clamp(((time - 6) + delta) / 4.0F, 0.0F, 1.0F) * 255.0F)
+                ? (int) (Math.clamp(((time - 6) + delta) / 4.0F, 0.0F, 1.0F) * 255.0F)
                 : 0xFF;
         if (nameAlphaMask < 4) return;
         Font textRenderer = Minecraft.getInstance().font;
@@ -177,7 +190,7 @@ public class NotesManager {
         );
         y += 15;
         int descAlphaMask = time < 30
-                ? (int) (Mth.clamp(((time - 26) + delta) / 4.0F, 0.0F, 1.0F) * 255.0F)
+                ? (int) (Math.clamp(((time - 26) + delta) / 4.0F, 0.0F, 1.0F) * 255.0F)
                 : 0xFF;
         if (descAlphaMask < 4) return;
         context.textWithWordWrap(

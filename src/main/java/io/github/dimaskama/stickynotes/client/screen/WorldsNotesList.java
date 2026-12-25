@@ -98,7 +98,7 @@ public class WorldsNotesList extends ContainerObjectSelectionList<WorldsNotesLis
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float delta) {
+        public void extractContent(GuiGraphicsExtractor context, boolean hovered) {
             int x = getContentX();
             int y = getContentY();
             int entryWidth = getContentWidth();
@@ -129,7 +129,7 @@ public class WorldsNotesList extends ContainerObjectSelectionList<WorldsNotesLis
             int buttonY = y + ((entryHeight - 16) >> 1);
             for (Button button : buttons) {
                 button.setPosition(buttonX, buttonY);
-                button.extractRenderState(context, mouseX, mouseY, delta);
+                button.extractRenderState(context);
                 buttonX += button.getWidth() + 2;
             }
         }
